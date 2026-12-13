@@ -1,0 +1,15 @@
+# Ticks entre cada cambio (20 = 1 segundo)
+velocidad: 2
+
+# Cuánto avanza el arcoíris por cambio (0.01 = suave)
+paso: 0.02
+
+# Colores fijos, ej: ["#FF0000", "#0000FF"]
+# Si está vacío, usa arcoíris
+colores: []
+
+mensajes:
+  activado: "&aArmadura de colores activada."
+  desactivado: "&cArmadura de colores desactivada."
+  recargado: "&aConfig recargada."
+  sin-permiso: "&cNo tenés permiso."
