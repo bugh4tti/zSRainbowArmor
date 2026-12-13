@@ -6,11 +6,14 @@ import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
@@ -56,10 +59,10 @@ public class Main extends JavaPlugin implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             PlayerInventory inv = player.getInventory();
 
-            // Slots 36 a 39: armadura puesta
+            // Slots 36 a 39: armadura puesta.
+            // Se edita el ítem directamente, sin setItem, para que no suene
             for (int slot = 36; slot <= 39; slot++) {
-                ItemStack item = inv.getItem(slot);
-                if (colorear(item, color)) inv.setItem(slot, item);
+                colorear(inv.getItem(slot), color);
             }
 
             restaurarGuardados(player);
@@ -75,9 +78,9 @@ public class Main extends JavaPlugin implements Listener {
         return meta.getPersistentDataContainer().has(claveRainbow, PersistentDataType.BYTE);
     }
 
-    private boolean colorear(ItemStack item, Color color) {
+    private void colorear(ItemStack item, Color color) {
         LeatherArmorMeta meta = metaCuero(item);
-        if (meta == null || !tieneRainbow(meta)) return false;
+        if (meta == null || !tieneRainbow(meta)) return;
 
         if (!meta.getPersistentDataContainer().has(claveColor, PersistentDataType.INTEGER)) {
             meta.getPersistentDataContainer().set(claveColor, PersistentDataType.INTEGER, meta.getColor().asRGB());
@@ -85,7 +88,6 @@ public class Main extends JavaPlugin implements Listener {
 
         meta.setColor(color);
         item.setItemMeta(meta);
-        return true;
     }
 
     private boolean restaurar(ItemStack item) {
@@ -123,10 +125,25 @@ public class Main extends JavaPlugin implements Listener {
     private void restaurarTodo(Player player) {
         PlayerInventory inv = player.getInventory();
         for (int slot = 36; slot <= 39; slot++) {
-            ItemStack item = inv.getItem(slot);
-            if (restaurar(item)) inv.setItem(slot, item);
+            restaurar(inv.getItem(slot));
         }
         restaurarGuardados(player);
+    }
+
+    private void restaurarDespues(HumanEntity entidad) {
+        if (entidad instanceof Player player) {
+            Bukkit.getScheduler().runTask(this, () -> restaurarGuardados(player));
+        }
+    }
+
+    @EventHandler
+    public void alClickear(InventoryClickEvent event) {
+        restaurarDespues(event.getWhoClicked());
+    }
+
+    @EventHandler
+    public void alArrastrar(InventoryDragEvent event) {
+        restaurarDespues(event.getWhoClicked());
     }
 
     @EventHandler
@@ -218,7 +235,6 @@ public class Main extends JavaPlugin implements Listener {
             }
 
             item.setItemMeta(meta);
-            inv.setItem(slot, item);
             cambio = true;
         }
 
