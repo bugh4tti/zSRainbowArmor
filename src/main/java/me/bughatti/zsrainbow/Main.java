@@ -3,28 +3,46 @@ package me.bughatti.zsrainbow;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Color;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
-public class Main extends JavaPlugin {
+public class Main extends JavaPlugin implements Listener {
 
-    private final Set<UUID> activos = new HashSet<>();
+    private NamespacedKey claveColor;
+    private NamespacedKey claveRainbow;
     private float tono = 0f;
     private int indice = 0;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        claveColor = new NamespacedKey(this, "color_original");
+        claveRainbow = new NamespacedKey(this, "rainbow");
+        getServer().getPluginManager().registerEvents(this, this);
         iniciarTarea();
+    }
+
+    @Override
+    public void onDisable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            restaurarTodo(player);
+        }
     }
 
     private void iniciarTarea() {
@@ -35,24 +53,103 @@ public class Main extends JavaPlugin {
     private void actualizar() {
         Color color = siguienteColor();
 
-        for (UUID uuid : activos) {
-            Player player = Bukkit.getPlayer(uuid);
-            if (player == null) continue;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            PlayerInventory inv = player.getInventory();
 
-            ItemStack[] armadura = player.getInventory().getArmorContents();
-            boolean cambio = false;
-
-            for (ItemStack item : armadura) {
-                if (item == null) continue;
-                if (item.getItemMeta() instanceof LeatherArmorMeta meta) {
-                    meta.setColor(color);
-                    item.setItemMeta(meta);
-                    cambio = true;
-                }
+            // Slots 36 a 39: armadura puesta
+            for (int slot = 36; slot <= 39; slot++) {
+                ItemStack item = inv.getItem(slot);
+                if (colorear(item, color)) inv.setItem(slot, item);
             }
 
-            if (cambio) player.getInventory().setArmorContents(armadura);
+            restaurarGuardados(player);
         }
+    }
+
+    private LeatherArmorMeta metaCuero(ItemStack item) {
+        if (item == null || !item.getType().name().startsWith("LEATHER_")) return null;
+        return item.getItemMeta() instanceof LeatherArmorMeta meta ? meta : null;
+    }
+
+    private boolean tieneRainbow(LeatherArmorMeta meta) {
+        return meta.getPersistentDataContainer().has(claveRainbow, PersistentDataType.BYTE);
+    }
+
+    private boolean colorear(ItemStack item, Color color) {
+        LeatherArmorMeta meta = metaCuero(item);
+        if (meta == null || !tieneRainbow(meta)) return false;
+
+        if (!meta.getPersistentDataContainer().has(claveColor, PersistentDataType.INTEGER)) {
+            meta.getPersistentDataContainer().set(claveColor, PersistentDataType.INTEGER, meta.getColor().asRGB());
+        }
+
+        meta.setColor(color);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    private boolean restaurar(ItemStack item) {
+        LeatherArmorMeta meta = metaCuero(item);
+        if (meta == null) return false;
+
+        Integer original = meta.getPersistentDataContainer().get(claveColor, PersistentDataType.INTEGER);
+        if (original == null) return false;
+
+        Color color = Color.fromRGB(original);
+        meta.setColor(color.equals(Bukkit.getItemFactory().getDefaultLeatherColor()) ? null : color);
+        meta.getPersistentDataContainer().remove(claveColor);
+        item.setItemMeta(meta);
+        return true;
+    }
+
+    private void restaurarInventario(Inventory inventario) {
+        ItemStack[] items = inventario.getStorageContents();
+        for (int i = 0; i < items.length; i++) {
+            if (restaurar(items[i])) inventario.setItem(i, items[i]);
+        }
+    }
+
+    private void restaurarGuardados(Player player) {
+        PlayerInventory inv = player.getInventory();
+        restaurarInventario(inv);
+
+        ItemStack mano = inv.getItemInOffHand();
+        if (restaurar(mano)) inv.setItemInOffHand(mano);
+
+        ItemStack cursor = player.getItemOnCursor();
+        if (restaurar(cursor)) player.setItemOnCursor(cursor);
+    }
+
+    private void restaurarTodo(Player player) {
+        PlayerInventory inv = player.getInventory();
+        for (int slot = 36; slot <= 39; slot++) {
+            ItemStack item = inv.getItem(slot);
+            if (restaurar(item)) inv.setItem(slot, item);
+        }
+        restaurarGuardados(player);
+    }
+
+    @EventHandler
+    public void alSalir(PlayerQuitEvent event) {
+        restaurarTodo(event.getPlayer());
+    }
+
+    @EventHandler
+    public void alTirar(PlayerDropItemEvent event) {
+        ItemStack item = event.getItemDrop().getItemStack();
+        if (restaurar(item)) event.getItemDrop().setItemStack(item);
+    }
+
+    @EventHandler
+    public void alMorir(PlayerDeathEvent event) {
+        for (ItemStack item : event.getDrops()) {
+            restaurar(item);
+        }
+    }
+
+    @EventHandler
+    public void alCerrar(InventoryCloseEvent event) {
+        restaurarInventario(event.getInventory());
     }
 
     private Color siguienteColor() {
@@ -92,17 +189,49 @@ public class Main extends JavaPlugin {
             return true;
         }
 
-        if (activos.remove(player.getUniqueId())) {
-            enviar(player, "desactivado");
-        } else {
-            activos.add(player.getUniqueId());
-            enviar(player, "activado");
-        }
+        alternar(player);
         return true;
+    }
+
+    private void alternar(Player player) {
+        PlayerInventory inv = player.getInventory();
+        boolean quitar = false;
+
+        for (ItemStack item : inv.getArmorContents()) {
+            LeatherArmorMeta meta = metaCuero(item);
+            if (meta != null && tieneRainbow(meta)) quitar = true;
+        }
+
+        boolean cambio = false;
+
+        for (int slot = 36; slot <= 39; slot++) {
+            ItemStack item = inv.getItem(slot);
+            if (metaCuero(item) == null) continue;
+
+            if (quitar) restaurar(item);
+            LeatherArmorMeta meta = metaCuero(item);
+
+            if (quitar) {
+                meta.getPersistentDataContainer().remove(claveRainbow);
+            } else {
+                meta.getPersistentDataContainer().set(claveRainbow, PersistentDataType.BYTE, (byte) 1);
+            }
+
+            item.setItemMeta(meta);
+            inv.setItem(slot, item);
+            cambio = true;
+        }
+
+        if (!cambio) {
+            player.sendMessage(ChatColor.RED + "Ponete armadura de cuero primero.");
+            return;
+        }
+
+        enviar(player, quitar ? "desactivado" : "activado");
     }
 
     private void enviar(CommandSender sender, String clave) {
         String texto = getConfig().getString("mensajes." + clave, "");
         sender.sendMessage(ChatColor.translateAlternateColorCodes('&', texto));
     }
-                  }
+            }
