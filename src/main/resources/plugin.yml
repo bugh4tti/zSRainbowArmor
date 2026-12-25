@@ -1,6 +1,6 @@
 name: zSRainbowArmor
 version: '1.0.0'
-main: me.bughatti.zsrainbow.ZSRainbowArmor
+main: me.bughatti.zsrainbow.Main
 api-version: '26.3'
 commands:
   rainbow:
@@ -8,4 +8,4 @@ commands:
     permission: zsrainbowarmor.use
 permissions:
   zsrainbowarmor.use:
-    default: true
+    default: false
