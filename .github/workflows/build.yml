@@ -1,31 +1,17 @@
-name: Build zSRainbowArmor
-
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
-
+name: Build
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Instalar Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
           cache: maven
-
-      - name: Compilar
-        run: mvn -B clean package
-
-      - name: Subir jar
-        uses: actions/upload-artifact@v4
+      - run: mvn -B package
+      - uses: actions/upload-artifact@v4
         with:
           name: zSRainbowArmor
-          path: target/zSRainbowArmor-1.0.jar
-          if-no-files-found: error
+          path: target/*.jar
