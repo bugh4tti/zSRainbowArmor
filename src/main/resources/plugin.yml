@@ -1,15 +1,11 @@
 name: zSRainbowArmor
-version: '1.0'
-main: me.bughatti.zsrainbow.Main
-api-version: '1.20'
-
+version: '1.0.0'
+main: me.bughatti.zsrainbow.ZSRainbowArmor
+api-version: '26.3'
 commands:
   rainbow:
-    description: Activa la armadura de colores
-    usage: /rainbow [reload]
-
+    description: Activa o desactiva la armadura rainbow
+    permission: zsrainbowarmor.use
 permissions:
-  zsrainbow.use:
-    default: op
-  zsrainbow.admin:
-    default: op
+  zsrainbowarmor.use:
+    default: true
